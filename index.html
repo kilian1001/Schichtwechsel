@@ -166,7 +166,7 @@ var EXP = ["unter 1 Jahr","1–3 Jahre","4–9 Jahre","10+ Jahre"];
 var AVAIL = ["sofort","in 4 Wochen","in 3 Monaten"];
 var DIST = ["unter 15 km","15–40 km","über 40 km"];
 var WISH = [{l:"bescheiden",d:-150},{l:"marktüblich",d:0},{l:"selbstbewusst",d:250}];
-var SECONDS = 120, LEAVE_AT = [30,55,80,100], HIRES = 5, MAXPTS = 90, LEAD = 3, ROOM = "sw/main";
+var SECONDS = 120, LEAVE_AT = [30,55,80,100], HIRES = 5, MAXPTS = 90, LEAD = 0, ROOM = "sw/main";
 var NAMES = ["Alex","Kim","Robin","Sascha","Toni","Jona","Mika","Luca","Charlie","Noa"];
 var FILL_NAMES = ["Murat Muster","Jana Muster","Tom Muster","Andrzej Muster","Selin Muster","Uwe Muster","Fatima Muster","Kevin Muster","Dragan Muster","Olga Muster","Emre Muster","Paula Muster"];
 var FILL_PROFILES = [
@@ -458,7 +458,7 @@ function brief(){
     startControl()
   ];
 }
-/* Im Kurs-Modus startet die Moderation die Uhr für alle gleichzeitig (mit 3 s Vorlauf).
+/* Im Kurs-Modus startet die Moderation die Uhr für alle gleichzeitig, ohne Countdown im Briefing.
    Wer zu spät kommt (weniger als 30 s übrig) oder allein spielt, startet eine eigene Uhr. */
 function sharedStart(){
   var st = L.state;
@@ -945,7 +945,11 @@ function onLive(){
   if(S.screen==="sent" && phase()==="hire"){ go("brief"); return; }
   if(S.screen==="brief"){
     var sa = (L.state && typeof L.state.startAt==="number") ? L.state.startAt : null;
-    if(sa!==S.seenStartAt) render();
+    if(sa!==S.seenStartAt){
+      /* Die Moderation hat die Uhr gestartet: alle springen sofort in die Auswahl. */
+      if(sa!==null && S.seenStartAt===null && sharedStart()!==null){ S.seenStartAt = sa; startHiring(sharedStart()); }
+      else render();
+    }
     return;
   }
   if(S.screen==="sent" || S.screen==="result") render();
