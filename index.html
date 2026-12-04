@@ -92,6 +92,27 @@ input[type=text]{font:inherit;color:var(--ink);background:var(--surface);border:
 .hud .slots{gap:6px}
 .slot{border:1px solid currentColor;border-radius:4px;padding:2px 8px;font-size:.8rem;font-weight:600;opacity:.85}
 .slot.done{background:var(--signal);color:var(--signal-ink);border-color:var(--signal);opacity:1}
+.lb{display:flex;flex-direction:column}
+.lbrow{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 8px;border-top:1px solid var(--line)}
+.lbrow:first-child{border-top:0}
+.lbrow .nm{font-weight:600;overflow-wrap:anywhere;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lbrow .sc{font-weight:700}
+.lbrow.me{background:var(--signal);color:var(--signal-ink);border-radius:6px}
+.lbrow.me .muted{color:var(--signal-ink)}
+.lbgap{text-align:center;color:var(--muted)}
+.crit{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:10px;align-items:center}
+.crit .cl{font-weight:600;font-size:.9rem}
+.cb{display:flex;flex-direction:column;gap:3px}
+.cbar{position:relative;height:18px;background:var(--line);border-radius:4px;overflow:hidden}
+.cbar i{display:block;height:100%}
+.cbar.pool i{background:var(--muted);opacity:.55}
+.cbar.hire i{background:var(--denim)}
+.cbar span{position:absolute;right:6px;top:0;line-height:18px;font-size:.75rem;font-weight:600;color:var(--ink)}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key::before{content:"";width:12px;height:12px;border-radius:3px;display:inline-block}
+.key.pool::before{background:var(--muted);opacity:.55}
+.key.hire::before{background:var(--denim)}
+@media (max-width:420px){.crit{grid-template-columns:1fr}}
 .tick{border-top:1px solid var(--line);padding-top:8px;flex-wrap:nowrap}
 .tick span{overflow-wrap:anywhere}
 .bar{height:6px;background:rgba(127,127,127,.35);border-radius:3px;overflow:hidden}
@@ -145,7 +166,7 @@ var EXP = ["unter 1 Jahr","1–3 Jahre","4–9 Jahre","10+ Jahre"];
 var AVAIL = ["sofort","in 4 Wochen","in 3 Monaten"];
 var DIST = ["unter 15 km","15–40 km","über 40 km"];
 var WISH = [{l:"bescheiden",d:-150},{l:"marktüblich",d:0},{l:"selbstbewusst",d:250}];
-var SECONDS = 120, LEAVE_AT = [30,55,80,100], HIRES = 5, MAXPTS = 90, LEAD = 40, ROOM = "sw/main";
+var SECONDS = 120, LEAVE_AT = [30,55,80,100], HIRES = 5, MAXPTS = 90, LEAD = 3, ROOM = "sw/main";
 var NAMES = ["Alex","Kim","Robin","Sascha","Toni","Jona","Mika","Luca","Charlie","Noa"];
 var FILL_NAMES = ["Murat Muster","Jana Muster","Tom Muster","Andrzej Muster","Selin Muster","Uwe Muster","Fatima Muster","Kevin Muster","Dragan Muster","Olga Muster","Emre Muster","Paula Muster"];
 var FILL_PROFILES = [
@@ -212,9 +233,11 @@ var S = {
   me:{id:uid,name:NAMES[Math.floor(Math.random()*NAMES.length)],job:null,exp:1,avail:0,wish:1,shift:true,car:true,edu:false,dist:0,pay:3000,payTouched:false},
   applyStart:0, applySecs:0,
   G:null,                       // aktuelles Spiel: {jobs,budget,pool,leavers}
-  picks:[], gone:{}, handled:{}, lost:[], left:SECONDS, endAt:0, timer:null, briefTimer:null, ownSeen:false, usedSecs:0, filter:"alle",
-  confirmReset:false
+  picks:[], gone:{}, handled:{}, lost:[], left:SECONDS, endAt:0, timer:null, briefTimer:null, seenStartAt:null, ownSeen:false, usedSecs:0, filter:"alle",
+  confirmReset:false, hideNames:false
 };
+try{ S.nick = (localStorage.getItem("sw_nick")||"").slice(0,18); }catch(e){ S.nick = ""; }
+function cleanNick(v){ return String(v||"").replace(/\s+/g," ").trim().slice(0,18); }
 var app = document.getElementById("app");
 var toastEl = document.getElementById("toast"), toastT = null;
 
@@ -322,7 +345,17 @@ function start(){
       el("p",{},[el("b",{text:"Runde 1: "}),"Du schickst eine Kurzbewerbung für einen gewerblichen Job ab."]),
       el("p",{},[el("b",{text:"Runde 2: "}), LIVE ? "Du besetzt als Recruiter "+HIRES+" Stellen aus dem Pool, den der Kurs gerade erstellt hat. Du hast "+SECONDS+" Sekunden." : "Du besetzt als Recruiter "+HIRES+" Stellen. Du hast "+SECONDS+" Sekunden und ein festes Budget."])
     ]),
-    el("button",{class:"btn signal",id:"btn-start",type:"button",text:"Los geht's",on:{click:function(){ S.applyStart = Date.now(); S.round = L.state?L.state.round:null; go("apply"); }}}),
+    el("label",{class:"field",for:"nick"},[
+      "Dein Spitzname (freiwillig)",
+      el("input",{type:"text",id:"nick",maxlength:"18",value:S.nick,autocomplete:"off",on:{input:function(e){ S.nick = e.target.value; }}})
+    ]),
+    el("p",{class:"small muted",text:"Damit findest du dich am Ende in der Rangliste wieder. Ohne Spitznamen spielst du anonym."}),
+    el("button",{class:"btn signal",id:"btn-start",type:"button",text:"Los geht's",on:{click:function(){
+      S.nick = cleanNick(S.nick);
+      try{ localStorage.setItem("sw_nick", S.nick); }catch(e){}
+      if(S.nick) S.me.name = S.nick;
+      S.applyStart = Date.now(); S.round = L.state?L.state.round:null; go("apply");
+    }}}),
     el("p",{class:"small muted",text:(LIVE?"Gemeinsamer Kurs-Pool aktiv. ":"Einzelmodus ohne gemeinsamen Pool. ")+"Alle Personen, Firmen und Gehälter sind erfunden."})
   ];
 }
@@ -344,7 +377,7 @@ function apply(){
         return el("button",{type:"button",class:"tpl",id:"tpl-"+j,"aria-pressed":String(m.job===j),text:JOBS[j].label,on:{click:function(){ m.job=j; syncPay(); render(); }}});
       }))
     ]),
-    el("label",{class:"field",for:"cand-name"},["Vorname deiner Figur", nameInput]),
+    el("label",{class:"field",for:"cand-name"},["Name auf deiner Bewerbung", nameInput]),
     el("div",{class:"stack"},[
       el("p",{class:"group-title",text:"Berufserfahrung"}),
       chips("exp",EXP,m.exp,function(i){ m.exp=i; syncPay(); render(); }),
@@ -374,7 +407,7 @@ function sendApplication(){
   m.name = (m.name||"").trim().slice(0,18) || "Ohne Namen";
   S.applySecs = Math.max(1, Math.round((Date.now()-S.applyStart)/1000));
   if(LIVE){
-    room.child("candidates/"+uid).set({name:m.name,job:m.job,exp:m.exp,avail:m.avail,wish:m.wish,shift:m.shift,car:m.car,edu:m.edu,dist:m.dist,pay:m.pay,t:now()})
+    room.child("candidates/"+uid).set({name:m.name,job:m.job,exp:m.exp,avail:m.avail,wish:m.wish,shift:m.shift,car:m.car,edu:m.edu,dist:m.dist,pay:m.pay,secs:S.applySecs,t:now()})
       .catch(function(){ toast("Bewerbung konnte nicht gespeichert werden. Prüfe deine Verbindung."); });
   }
   go("sent");
@@ -425,8 +458,8 @@ function brief(){
     startControl()
   ];
 }
-/* Im Kurs-Modus startet die Uhr für alle gleichzeitig. Wer zu spät kommt (weniger als 30 s übrig)
-   oder allein spielt, startet eine eigene Uhr. */
+/* Im Kurs-Modus startet die Moderation die Uhr für alle gleichzeitig (mit 3 s Vorlauf).
+   Wer zu spät kommt (weniger als 30 s übrig) oder allein spielt, startet eine eigene Uhr. */
 function sharedStart(){
   var st = L.state;
   if(!LIVE || !st || st.phase!=="hire" || typeof st.startAt!=="number") return null;
@@ -434,6 +467,14 @@ function sharedStart(){
 }
 function startControl(){
   clearInterval(S.briefTimer);
+  var st = L.state;
+  S.seenStartAt = (st && typeof st.startAt==="number") ? st.startAt : null;
+  if(LIVE && st && st.phase==="hire" && S.seenStartAt===null){
+    return el("div",{class:"card",id:"brief-wait"},[
+      el("p",{class:"group-title",text:"Lies dir den Auftrag in Ruhe durch."}),
+      el("p",{class:"muted",text:"Die Uhr startet für alle gleichzeitig, sobald die Moderation das Signal gibt."})
+    ]);
+  }
   var at = sharedStart();
   if(at===null) return el("button",{class:"btn signal",id:"btn-hire",type:"button",text:"Uhr starten",on:{click:function(){ startHiring(null); }}});
   if(now()>=at) return el("button",{class:"btn signal",id:"btn-hire",type:"button",text:"Einsteigen, die Uhr läuft schon",on:{click:function(){ startHiring(sharedStart()); }}});
@@ -443,7 +484,7 @@ function startControl(){
     if(left<=0){ clearInterval(S.briefTimer); startHiring(sharedStart()); }
     else out.textContent = left+" s";
   }, 250);
-  return el("div",{class:"card"},[el("p",{class:"muted",text:"Die Uhr startet für alle gleichzeitig in"}), out]);
+  return el("div",{class:"card"},[el("p",{class:"muted",text:"Achtung, gleich geht es los"}), out]);
 }
 
 function startHiring(sharedAt){
@@ -477,7 +518,7 @@ function finish(){
   toastEl.hidden = true;
   if(LIVE){
     var r = scoreAll();
-    room.child("hires/"+uid).set({picks:S.picks.slice(),spent:spent(),score:r.total,secs:S.usedSecs,over:r.over>0,self:S.picks.indexOf(uid)>-1,lost:S.lost.slice()})
+    room.child("hires/"+uid).set({nick:S.nick||"",picks:S.picks.slice(),spent:spent(),score:r.total,secs:S.usedSecs,over:r.over>0,self:S.picks.indexOf(uid)>-1,lost:S.lost.slice()})
       .catch(function(){ toast("Ergebnis konnte nicht gespeichert werden."); });
   }
   go("result");
@@ -571,8 +612,9 @@ function result(){
   var lostNames = S.lost.map(function(id){ var c = byId(id); return c?c.name:""; }).filter(Boolean);
   return [
     el("div",{class:"stripe"}),
-    el("p",{class:"step",text:"Auswertung"}),
+    el("p",{class:"step",text:"Auswertung"+(S.nick?" · "+S.nick:"")}),
     el("h2",{text:verdict}),
+    ownPlace(),
     el("div",{class:"card"},[
       el("p",{class:"muted",text:"Dein Besetzungs-Score"}),
       el("p",{class:"big",text:r.total+" / "+MAXPTS}),
@@ -629,46 +671,164 @@ function ownDemand(){
 }
 
 /* ---------- Kursauswertung (Teilnehmer und Moderation) ---------- */
-function classStats(){
-  var ids = Object.keys(L.hires), n = ids.length;
-  if(!n) return [el("p",{class:"muted",text:"Noch keine Ergebnisse."})];
-  var names = {};
-  candList().forEach(function(c){ names[c.id] = c; });
+/* Rangliste: höchster Score zuerst, bei Gleichstand das geringere Gehaltsvolumen. */
+function ranking(){
+  return Object.keys(L.hires).map(function(id){
+    var h = L.hires[id]||{};
+    return {id:id, nick:cleanNick(h.nick), score:Number(h.score)||0, spent:Number(h.spent)||0};
+  }).sort(function(a,b){ return b.score-a.score || a.spent-b.spent || (a.id<b.id?-1:1); });
+}
+function ownPlace(){
+  if(!LIVE || !L.hires[uid]) return null;
+  var r = ranking(), i = r.findIndex(function(x){ return x.id===uid; });
+  if(i<0) return null;
+  return el("p",{class:"muted"},["Dein Platz im Kurs: ",el("b",{class:"num",text:(i+1)+" von "+r.length}),". Der Platz aktualisiert sich, solange andere noch spielen."]);
+}
+function lbName(x){
+  if(IS_HOST && S.hideNames) return "Recruiter";
+  return x.nick || "Anonym";
+}
+function leaderboard(){
+  var r = ranking(), meIdx = r.findIndex(function(x){ return x.id===uid; });
+  var shown = r.slice(0,10);
+  var box = el("div",{class:"lb",id:"leaderboard"});
+  function row(x,i){
+    var me = !IS_HOST && x.id===uid;
+    box.appendChild(el("div",{class:"lbrow"+(me?" me":"")},[
+      el("span",{class:"num pl",text:(i+1)+"."}),
+      el("span",{class:"nm"},[lbName(x), me?el("span",{class:"tag own",text:"Du"}):null]),
+      el("span",{class:"num sc",text:x.score+" P."}),
+      el("span",{class:"num small muted",text:eur(x.spent)})
+    ]));
+  }
+  shown.forEach(row);
+  if(!IS_HOST && meIdx>=10){ box.appendChild(el("div",{class:"lbgap",text:"…"})); row(r[meIdx],meIdx); }
+  return box;
+}
+/* Alle Bewerbungen der Runde (Kurs + Muster) mit der Info, ob sie auf eine offene Stelle passen. */
+function roundPool(){
+  var m = {};
+  candList().forEach(function(c){ c.real = true; m[c.id] = c; });
   var fl = (L.state && L.state.fillers)||{};
-  Object.keys(fl).forEach(function(id){ var c = cleanCand(id,fl[id]); if(c) names[id] = c; });
-  var sum = 0, over = 0, self = 0, counts = {}, lostAny = 0;
+  Object.keys(fl).forEach(function(id){ var c = cleanCand(id,fl[id]); if(c){ c.real = false; m[id] = c; } });
+  return m;
+}
+function bars(label, poolShare, hireShare){
+  var pc = function(x){ return Math.round(x*100); };
+  return el("div",{class:"crit"},[
+    el("span",{class:"cl",text:label}),
+    el("div",{class:"cb"},[
+      el("div",{class:"cbar pool"},[el("i",{style:"width:"+pc(poolShare)+"%"}),el("span",{class:"num",text:pc(poolShare)+" %"})]),
+      el("div",{class:"cbar hire"},[el("i",{style:"width:"+pc(hireShare)+"%"}),el("span",{class:"num",text:pc(hireShare)+" %"})])
+    ])
+  ]);
+}
+function stats(){
+  var ids = Object.keys(L.hires), n = ids.length;
+  var pool = roundPool(), jobs = ((L.state && L.state.jobs)||[]).filter(function(j){ return JOBS[j]; });
+  var sum = 0, over = 0, self = 0, lostAny = 0, spentSum = 0, counts = {}, picks = [];
   ids.forEach(function(id){
     var h = L.hires[id]||{};
-    sum += Number(h.score)||0; if(h.over) over++; if(h.self) self++;
+    sum += Number(h.score)||0; spentSum += Number(h.spent)||0;
+    if(h.over) over++; if(h.self) self++;
     if(Array.isArray(h.lost) && h.lost.length) lostAny++;
-    (Array.isArray(h.picks)?h.picks:[]).slice(0,HIRES).forEach(function(p){ counts[p] = (counts[p]||0)+1; });
+    (Array.isArray(h.picks)?h.picks:[]).slice(0,HIRES).forEach(function(p){ if(pool[p]){ counts[p] = (counts[p]||0)+1; picks.push(pool[p]); } });
   });
-  var top = Object.keys(counts).filter(function(id){ return names[id]; }).sort(function(a,b){ return counts[b]-counts[a]; }).slice(0,8);
-  var max = top.length ? counts[top[0]] : 1;
+  var relevant = Object.keys(pool).map(function(id){ return pool[id]; }).filter(function(c){ return jobs.indexOf(c.job)>-1; });
+  var real = Object.keys(L.cands).map(function(id){ return L.cands[id]||{}; });
+  var secs = real.map(function(c){ return Number(c.secs); }).filter(function(v){ return v>0 && v<3600; });
+  var realIds = Object.keys(pool).filter(function(id){ return pool[id].real; });
+  var never = realIds.filter(function(id){ return !counts[id]; }).length;
+  var fromCourse = picks.filter(function(c){ return c.real; }).length;
+  return {n:n, pool:pool, relevant:relevant, picks:picks, counts:counts,
+    avgScore: n? sum/n : 0, avgSpent: n? spentSum/n : 0, over:over, self:self, lostAny:lostAny,
+    avgSecs: secs.length? secs.reduce(function(a,b){return a+b;},0)/secs.length : 0,
+    realCount: realIds.length, never: never, courseShare: picks.length? fromCourse/picks.length : 0};
+}
+function fmt1(x){ return x.toFixed(1).replace(".",","); }
+function share(list, f){ return list.length ? list.filter(f).length/list.length : 0; }
+function classStats(){
+  var st = stats(), n = st.n;
+  if(!n) return [el("p",{class:"muted",text:"Noch keine Ergebnisse."})];
   var pct = function(x){ return Math.round(x/n*100)+" %"; };
+  var top = Object.keys(st.counts).sort(function(a,b){ return st.counts[b]-st.counts[a]; }).slice(0,8);
+  var max = top.length ? st.counts[top[0]] : 1;
   var rank = el("div",{class:"rank"});
   top.forEach(function(id){
-    var c = names[id];
-    rank.appendChild(el("span",{},[el("b",{text:c.name})," · "+JOBS[c.job].label+" · "+eur(pay(c))]));
-    rank.appendChild(el("b",{class:"num",text:counts[id]+"×"}));
-    rank.appendChild(el("div",{class:"track"},[el("i",{style:"width:"+(counts[id]/max*100)+"%"})]));
+    var c = st.pool[id];
+    rank.appendChild(el("span",{},[el("b",{text:c.name})," · "+JOBS[c.job].label+" · "+eur(pay(c))+" ", el("span",{class:"tag"+(c.real?" good":""),text:c.real?"Kurs":"Muster"})]));
+    rank.appendChild(el("b",{class:"num",text:st.counts[id]+"×"}));
+    rank.appendChild(el("div",{class:"track"},[el("i",{style:"width:"+(st.counts[id]/max*100)+"%"})]));
   });
+  /* Gehalt: wie oft wurde eine Bewerbung im Schnitt eingestellt, je nachdem wie sie zum üblichen Wert steht? */
+  var groups = [["unter dem üblichen Wert",function(d){ return d< -100; }],["etwa üblich",function(d){ return d>=-100 && d<=100; }],["über dem üblichen Wert",function(d){ return d>100; }]];
+  var payRows = groups.map(function(g){
+    var list = st.relevant.filter(function(c){ return g[1](pay(c)-market(c)); });
+    var avg = list.length ? list.reduce(function(a,c){ return a+(st.counts[c.id]||0); },0)/list.length : 0;
+    return {label:g[0], count:list.length, avg:avg};
+  });
+  var payMax = Math.max.apply(null, payRows.map(function(r){ return r.avg; }).concat([0.01]));
+  var payBox = el("div",{class:"rank"});
+  payRows.forEach(function(r){
+    payBox.appendChild(el("span",{},[el("b",{text:"Gehaltswunsch "+r.label}), " · "+r.count+" Bewerbungen"]));
+    payBox.appendChild(el("b",{class:"num",text:r.count?fmt1(r.avg)+"×":"–"}));
+    payBox.appendChild(el("div",{class:"track"},[el("i",{style:"width:"+(r.avg/payMax*100)+"%"})]));
+  });
+  var P = st.relevant, H = st.picks;
   return [
     el("div",{class:"tiles"},[
       el("div",{class:"tile"},[el("div",{class:"small muted",text:"Recruiter"}),el("div",{class:"v",text:String(n)})]),
-      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Score im Schnitt"}),el("div",{class:"v",text:(sum/n).toFixed(1).replace(".",",")+" / "+MAXPTS})]),
-      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Über Budget"}),el("div",{class:"v",text:pct(over)})]),
-      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Jemanden verloren"}),el("div",{class:"v",text:pct(lostAny)})]),
-      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Sich selbst eingestellt"}),el("div",{class:"v",text:pct(self)})])
+      st.avgSecs ? el("div",{class:"tile"},[el("div",{class:"small muted",text:"Bewerbung im Schnitt"}),el("div",{class:"v",text:Math.round(st.avgSecs)+" s"})]) : null,
+      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Score im Schnitt"}),el("div",{class:"v",text:fmt1(st.avgScore)+" / "+MAXPTS})]),
+      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Über Budget"}),el("div",{class:"v",text:pct(st.over)})]),
+      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Jemanden verloren"}),el("div",{class:"v",text:pct(st.lostAny)})]),
+      el("div",{class:"tile"},[el("div",{class:"small muted",text:"Sich selbst eingestellt"}),el("div",{class:"v",text:pct(st.self)})])
     ]),
-    el("div",{class:"card"},[el("p",{class:"group-title",text:"Am häufigsten eingestellt"}), rank])
+    el("div",{class:"card"},[el("p",{class:"group-title",text:"Rangliste"}), leaderboard()]),
+    el("div",{class:"card"},[
+      el("p",{class:"group-title",text:"Am häufigsten eingestellt"}), rank,
+      el("p",{class:"small muted",text:Math.round(st.courseShare*100)+" % aller Einstellungen gingen an Bewerbungen aus dem Kurs. "+st.never+" von "+st.realCount+" Kurs-Bewerbungen wurden von niemandem eingestellt."})
+    ]),
+    el("div",{class:"card"},[
+      el("p",{class:"group-title",text:"Worauf der Kurs geachtet hat"}),
+      el("div",{class:"row small"},[el("span",{class:"key pool",text:"Anteil im Pool"}),el("span",{class:"key hire",text:"Anteil bei den Einstellungen"})]),
+      bars("sofort verfügbar", share(P,function(c){ return c.avail===0; }), share(H,function(c){ return c.avail===0; })),
+      bars("abgeschlossene Ausbildung", share(P,function(c){ return c.edu; }), share(H,function(c){ return c.edu; })),
+      bars("Arbeitsweg unter 15 km", share(P,function(c){ return c.dist===0; }), share(H,function(c){ return c.dist===0; })),
+      bars("schichtbereit", share(P,function(c){ return c.shift; }), share(H,function(c){ return c.shift; })),
+      bars("eigenes Auto", share(P,function(c){ return c.car; }), share(H,function(c){ return c.car; })),
+      el("p",{class:"small muted",text:"Ist der dunkle Balken länger als der helle, wurde das Merkmal bevorzugt eingestellt. Gezählt werden alle Bewerbungen für die ausgeschriebenen Berufe."})
+    ]),
+    el("div",{class:"card"},[
+      el("p",{class:"group-title",text:"Gehalt: So oft wurde eine Bewerbung im Schnitt eingestellt"}), payBox,
+      el("p",{class:"small muted",text:"Gehälter im Schnitt pro Recruiter: "+eur(Math.round(st.avgSpent/50)*50)+" von "+eur(Number(L.state&&L.state.budget)||BUDGET)+" Budget."})
+    ])
   ];
+}
+/* Text-Zusammenfassung zum Kopieren, z. B. für Folien oder die Dokumentation. */
+function summaryText(){
+  var st = stats(), r = ranking(), lines = [];
+  lines.push("Schichtwechsel – Auswertung");
+  lines.push("Recruiter: "+st.n+" · Kurs-Bewerbungen: "+st.realCount);
+  if(st.avgSecs) lines.push("Bewerbung im Schnitt: "+Math.round(st.avgSecs)+" s");
+  lines.push("Score im Schnitt: "+fmt1(st.avgScore)+" / "+MAXPTS);
+  lines.push("Über Budget: "+(st.n?Math.round(st.over/st.n*100):0)+" % · Jemanden verloren: "+(st.n?Math.round(st.lostAny/st.n*100):0)+" % · Sich selbst eingestellt: "+(st.n?Math.round(st.self/st.n*100):0)+" %");
+  lines.push("Einstellungen an Kurs-Bewerbungen: "+Math.round(st.courseShare*100)+" % · nie eingestellt: "+st.never+" von "+st.realCount);
+  lines.push("");
+  lines.push("Top 5:");
+  r.slice(0,5).forEach(function(x,i){ lines.push((i+1)+". "+(S.hideNames?"Recruiter":(x.nick||"Anonym"))+" – "+x.score+" Punkte, "+eur(x.spent)); });
+  lines.push("");
+  lines.push("Am häufigsten eingestellt:");
+  Object.keys(st.counts).sort(function(a,b){ return st.counts[b]-st.counts[a]; }).slice(0,5).forEach(function(id){
+    var c = st.pool[id]; lines.push("- "+c.name+" ("+JOBS[c.job].label+", "+eur(pay(c))+"): "+st.counts[id]+"×");
+  });
+  return lines.join("\n");
 }
 
 /* ---------- Moderation (Seite mit ?host öffnen) ---------- */
 function hostClock(){
   var st = L.state||{};
-  if(typeof st.startAt!=="number") return ["Uhr","–"];
+  if(typeof st.startAt!=="number") return ["Briefing läuft","–"];
   var toStart = Math.ceil((st.startAt-now())/1000), left = Math.ceil((st.startAt+SECONDS*1000-now())/1000);
   if(toStart>0) return ["Briefing, Uhr startet in", toStart+" s"];
   if(left>0) return ["Verbleibende Zeit", left+" s"];
@@ -705,10 +865,18 @@ function host(){
       el("div",{class:"card"},[el("p",{class:"muted",text:"Bewerbungen im Pool"}),el("p",{class:"huge",text:String(nC)})]),
       el("button",{class:"btn signal",id:"host-start",type:"button",disabled:nC===0,text:"Runde 2 für alle starten",on:{click:function(){
         var g = buildGame(candList());
-        room.child("state").set({phase:"hire",round:(L.state&&L.state.round)||Date.now(),jobs:g.jobs,slots:g.slots,budget:g.budget,fillers:g.fillers,leavers:g.leavers,startAt:now()+LEAD*1000});
+        room.child("state").set({phase:"hire",round:(L.state&&L.state.round)||Date.now(),jobs:g.jobs,slots:g.slots,budget:g.budget,fillers:g.fillers,leavers:g.leavers});
       }}}),
-      el("p",{class:"small muted",text:"Nach dem Start haben alle "+LEAD+" Sekunden für das Briefing, dann läuft die Uhr für alle gleichzeitig."}),
+      el("p",{class:"small muted",text:"Danach sehen alle zuerst das Briefing. Die Uhr startest du im nächsten Schritt selbst."}),
       ticker()
+    ];
+  } else if(ph==="hire" && typeof L.state.startAt!=="number"){
+    control = [
+      el("p",{class:"step",text:"Briefing"}),
+      el("p",{text:"Alle lesen gerade den Auftrag. Erklärt die Wertung, beantwortet Fragen und startet dann die Uhr."}),
+      el("div",{class:"row"},[el("b",{text:"Offene Stellen:"})].concat(slotTags(slotsFor((Array.isArray(L.state.jobs)?L.state.jobs:[]).filter(function(j){ return JOBS[j]; }))))),
+      el("div",{class:"kv"},[el("span",{text:"Budget"}),el("span",{text:eur(budgetFor(slotsFor((Array.isArray(L.state.jobs)?L.state.jobs:[]).filter(function(j){ return JOBS[j]; }))))})]),
+      el("button",{class:"btn signal",id:"host-clock-start",type:"button",text:"Uhr für alle starten",on:{click:function(){ room.child("state/startAt").set(now()+LEAD*1000); }}})
     ];
   } else if(ph==="hire"){
     control = [
@@ -719,13 +887,25 @@ function host(){
       el("button",{class:"btn signal",id:"host-results",type:"button",text:"Auswertung für alle zeigen",on:{click:function(){ room.child("state/phase").set("results"); }}})
     ];
   } else {
-    control = [el("p",{class:"step",text:"Auswertung"})].concat(classStats());
+    control = [
+      el("p",{class:"step",text:"Auswertung"}),
+      el("div",{class:"row"},[
+        el("button",{type:"button",class:"chip",id:"host-hide","aria-pressed":String(S.hideNames),text:"Namen ausblenden",on:{click:function(){ S.hideNames = !S.hideNames; render(); }}}),
+        el("button",{type:"button",class:"chip",id:"host-copy",text:"Zusammenfassung kopieren",on:{click:function(){
+          try{ navigator.clipboard.writeText(summaryText()).then(function(){ toast("Zusammenfassung kopiert."); },function(){ toast("Kopieren nicht erlaubt. Markiere den Text auf der Seite."); }); }
+          catch(e){ toast("Kopieren nicht erlaubt. Markiere den Text auf der Seite."); }
+        }}})
+      ])
+    ].concat(classStats());
   }
   var reset = LIVE && L.loaded ? el("button",{class:"btn danger",id:"host-reset",type:"button",text:S.confirmReset?"Wirklich alles löschen? Noch einmal tippen":"Neu starten und Pool leeren",on:{click:function(){
     if(!S.confirmReset){ S.confirmReset = true; render(); setTimeout(function(){ S.confirmReset = false; render(); },4000); return; }
     S.confirmReset = false;
     room.set({state:{phase:"apply",round:Date.now()}});
   }}}) : null;
+  if(LIVE && L.loaded && ph==="results"){
+    return [el("div",{class:"stripe"}), el("h1",{text:"Schichtwechsel"}), el("div",{class:"stack"},control.concat([reset]))];
+  }
   return [
     el("div",{class:"stripe"}),
     el("h1",{text:"Schichtwechsel"}),
@@ -745,7 +925,7 @@ function render(){
   app.className = IS_HOST ? "host" : "";
   var nodes = IS_HOST ? host() : SCREENS[S.screen]();
   app.replaceChildren.apply(app, nodes.filter(Boolean));
-  if(keep && keep!=="cand-name" && keep!=="cand-pay"){ var f = document.getElementById(keep); if(f) f.focus({preventScroll:true}); }
+  if(keep && keep!=="cand-name" && keep!=="cand-pay" && keep!=="nick"){ var f = document.getElementById(keep); if(f) f.focus({preventScroll:true}); }
 }
 
 /* ---------- Live-Daten ---------- */
@@ -763,6 +943,11 @@ function onLive(){
     toast("Deine Bewerbung wurde von der Moderation entfernt. Bitte fülle sie neu aus."); go("apply"); return;
   }
   if(S.screen==="sent" && phase()==="hire"){ go("brief"); return; }
+  if(S.screen==="brief"){
+    var sa = (L.state && typeof L.state.startAt==="number") ? L.state.startAt : null;
+    if(sa!==S.seenStartAt) render();
+    return;
+  }
   if(S.screen==="sent" || S.screen==="result") render();
 }
 if(IS_HOST){
