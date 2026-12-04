@@ -354,7 +354,7 @@ function scoreAll(){
     var p = (match?4:0) + quality(c);
     rows.push({c:c,match:match,points:p}); total += p;
   });
-  var over = Math.max(0, spent()-G.budget), malus = Math.ceil(over/100);
+  var over = Math.max(0, spent()-G.budget), malus = Math.ceil(over/150);
   var unfilled = [];
   Object.keys(open).forEach(function(j){ for(var i=0;i<open[j];i++) unfilled.push(j); });
   /* Bonus nur bei voller Besetzung, sonst würde sich Nicht-Einstellen lohnen. */
@@ -489,7 +489,7 @@ function brief(){
       el("p",{class:"group-title",text:"So wird gewertet"}),
       el("p",{class:"small",text:"Pro Person bis 17 Punkte: Stelle passt 4 · Erfahrung bis 3 · sofort verfügbar 3 (in 4 Wochen 1) · abgeschlossene Ausbildung 3 · Arbeitsweg unter 15 km 2 (bis 40 km 1) · schichtbereit 1 · eigenes Auto 1."}),
       el("p",{class:"small"},[el("b",{text:"Unter Budget: "}),"+1 Punkt je volle 200 € Ersparnis, höchstens +5. Den Bonus gibt es nur, wenn alle "+HIRES+" Stellen passend besetzt sind."]),
-      el("p",{class:"small"},[el("b",{text:"Über Budget: "}),"−1 Punkt je angefangene 100 €."]),
+      el("p",{class:"small"},[el("b",{text:"Über Budget: "}),"−1 Punkt je angefangene 150 €."]),
       el("p",{class:"small",text:"Maximal "+MAXPTS+" Punkte. Gute Leute sind schnell weg, andere Betriebe suchen auch. Profile mit dem Nachnamen Muster sind vorbereitete Beispiele."})
     ]),
     startControl()
